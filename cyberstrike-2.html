@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberStrike — Simulador Educativo de Pentesting y Defensa</title>
+<style>
+/* ═══════════════════════════════════════════════════════
+   DESIGN SYSTEM — Terminal / Tactical / Dark
+═══════════════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg0: #080b10;
+  --bg1: #0d1117;
+  --bg2: #111722;
+  --bg3: #161d2a;
+  --bg4: #1c2436;
+  --border: rgba(99,102,241,.2);
+  --border2: rgba(99,102,241,.4);
+  --text: #c9d1e8;
+  --text2: #7a8499;
+  --text3: #404760;
+  --accent: #6366f1;
+  --accent2: #818cf8;
+  --green: #22c55e;
+  --green2: #16a34a;
+  --red: #ef4444;
+  --red2: #dc2626;
+  --amber: #f59e0b;
+  --amber2: #d97706;
+  --cyan: #06b6d4;
+  --teal: #14b8a6;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-ui: 'Rajdhani', sans-serif;
+  --radius: 6px;
+  --radius2: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg0); color: var(--text); font-family: var(--font-ui); overflow-x: hidden; }
+
+/* ─── SCANLINE OVERLAY ─── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.03) 2px, rgba(0,0,0,.03) 4px);
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg1); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* ══════════════════════════════════════
+   HEADER
+══════════════════════════════════════ */
+#header {
+  display: flex; align-items: center; gap: 16px;
+  padding: 10px 20px;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+#header h1 {
+  font-family: var(--font-ui); font-size: 18px; font-weight: 700;
+  letter-spacing: .08em; color: var(--accent2);
+}
+#header h1 span { color: var(--green); }
+
+.hdr-badge {
+  font-family: var(--font-mono); font-size: 10px; padding: 3px 10px;
+  border: 1px solid; border-radius: 20px; letter-spacing: .06em;
+}
+.hdr-badge.atk { border-color: var(--red); color: var(--red); background: rgba(239,68,68,.08); }
+.hdr-badge.def { border-color: var(--green); color: var(--green); background: rgba(34,197,94,.08); }
+
+#score-display {
+  margin-left: auto; display: flex; gap: 20px; align-items: center;
+}
+.score-item { text-align: right; }
+.score-item .lbl { font-size: 9px; color: var(--text3); letter-spacing: .08em; }
+.score-item .val { font-family: var(--font-mono); font-size: 16px; color: var(--text); font-weight: 400; }
+.score-item .val.green { color: var(--green); }
+.score-item .val.red   { color: var(--red); }
+
+/* ══════════════════════════════════════
+   MODE SELECTOR
+══════════════════════════════════════ */
+#mode-bar {
+  display: flex; gap: 0;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+}
+.mode-tab {
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+  letter-spacing: .06em; padding: 10px 22px; cursor: pointer;
+  border: none; background: transparent; color: var(--text2);
+  border-bottom: 2px solid transparent; transition: all .2s;
+  text-transform: uppercase;
+}
+.mode-tab:hover { color: var(--text); }
+.mode-tab.atk.active { color: var(--red); border-bottom-color: var(--red); }
+.mode-tab.def.active { color: var(--green); border-bottom-color: var(--green); }
+
+/* ══════════════════════════════════════
+   MAIN LAYOUT
+══════════════════════════════════════ */
+#main { display: grid; grid-template-columns: 1fr 300px; gap: 0; height: calc(100vh - 84px); }
+#left-col { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); }
+#right-col { display: flex; flex-direction: column; overflow-y: auto; background: var(--bg1); }
+
+/* ══════════════════════════════════════
+   NETWORK MAP
+══════════════════════════════════════ */
+#map-wrap {
+  flex: 1; position: relative; overflow: hidden;
+  background: var(--bg0);
+  padding: 16px;
+}
+#map-label {
+  font-family: var(--font-mono); font-size: 9px; color: var(--text3);
+  letter-spacing: .1em; margin-bottom: 10px;
+}
+#net-svg { width: 100%; height: calc(100% - 26px); }
+
+/* node pulse */
+@keyframes pulseRing {
+  0%   { r: 20; opacity: .6; }
+  100% { r: 38; opacity: 0; }
+}
+.pulse-ring { animation: pulseRing 1.6s ease-out infinite; fill: none; pointer-events: none; }
+
+/* dash flow */
+@keyframes dashFlow { to { stroke-dashoffset: -24; } }
+.flow-line { stroke-dasharray: 6 4; animation: dashFlow .7s linear infinite; }
+
+/* ══════════════════════════════════════
+   TERMINAL
+══════════════════════════════════════ */
+#terminal-wrap {
+  height: 190px; border-top: 1px solid var(--border);
+  background: var(--bg1); position: relative;
+}
+#terminal-label {
+  font-family: var(--font-mono); font-size: 9px; color: var(--text3);
+  padding: 6px 14px 2px; letter-spacing: .1em;
+}
+#terminal {
+  height: calc(100% - 28px); overflow-y: auto;
+  padding: 4px 14px 8px;
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.6;
+  color: var(--green);
+}
+.t-err  { color: var(--red); }
+.t-warn { color: var(--amber); }
+.t-sys  { color: var(--accent2); }
+.t-dim  { color: var(--text3); }
+.t-cyan { color: var(--cyan); }
+.t-prompt { color: var(--accent2); }
+.t-def { color: var(--teal); }
+
+/* ══════════════════════════════════════
+   RIGHT PANEL SECTIONS
+══════════════════════════════════════ */
+.rpanel-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.rpanel-section h3 {
+  font-family: var(--font-mono); font-size: 9px; color: var(--text3);
+  letter-spacing: .12em; margin-bottom: 10px;
+}
+
+/* ── Phase / mission ── */
+#mission-title {
+  font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; line-height: 1.3;
+}
+.prog-bar { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; margin-bottom: 6px; }
+.prog-fill { height: 100%; border-radius: 2px; transition: width .5s ease; }
+.prog-fill.atk { background: var(--red); }
+.prog-fill.def { background: var(--green); }
+
+/* ── Stealth / Alert ── */
+.meter-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.meter-lbl { font-family: var(--font-mono); font-size: 10px; color: var(--text2); min-width: 52px; }
+.meter-bar { flex: 1; height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 3px; transition: width .4s ease, background .4s; }
+.meter-val { font-family: var(--font-mono); font-size: 10px; color: var(--text2); min-width: 34px; text-align: right; }
+
+/* ── Tool grid ── */
+#tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.tool-btn {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 7px 8px; cursor: pointer;
+  text-align: left; color: var(--text); font-family: var(--font-mono); font-size: 10px;
+  transition: all .15s; line-height: 1.4;
+}
+.tool-btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(99,102,241,.1); }
+.tool-btn:disabled { opacity: .3; cursor: not-allowed; }
+.tool-btn.used { border-color: var(--green2); color: var(--green); opacity: .6; }
+.tool-btn .tb-name { display: block; font-weight: 400; font-size: 11px; color: var(--text); margin-bottom: 2px; }
+.tool-btn .tb-cost { color: var(--text3); font-size: 9px; }
+.tool-btn.def-btn:hover:not(:disabled) { border-color: var(--teal); background: rgba(20,184,166,.08); }
+.tool-btn.def-btn.active-control { border-color: var(--green); background: rgba(34,197,94,.07); }
+
+/* ── Node info ── */
+#node-info { font-size: 12px; color: var(--text2); line-height: 1.6; font-family: var(--font-mono); }
+#node-info strong { color: var(--text); font-size: 12px; }
+.node-status-ok  { color: var(--green); }
+.node-status-bad { color: var(--red); }
+.node-status-warn { color: var(--amber); }
+
+/* ── Def controls ── */
+.def-control-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 0; border-bottom: 1px solid var(--bg4); font-size: 11px;
+  font-family: var(--font-mono);
+}
+.def-control-row:last-child { border-bottom: none; }
+.def-control-lbl { color: var(--text2); font-size: 11px; }
+.def-toggle {
+  position: relative; width: 36px; height: 18px; cursor: pointer;
+}
+.def-toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.def-toggle .track {
+  position: absolute; inset: 0; border-radius: 9px;
+  background: var(--bg4); border: 1px solid var(--border);
+  transition: background .2s;
+}
+.def-toggle input:checked + .track { background: var(--green2); border-color: var(--green); }
+.def-toggle .thumb {
+  position: absolute; top: 3px; left: 3px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--text2); transition: transform .2s, background .2s;
+  pointer-events: none;
+}
+.def-toggle input:checked ~ .thumb { transform: translateX(18px); background: #fff; }
+
+/* ── Alert counter ── */
+.alert-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 20px;
+  font-family: var(--font-mono); font-size: 10px;
+  border: 1px solid; margin-bottom: 4px;
+}
+.alert-badge.low  { border-color: var(--green);  color: var(--green);  background: rgba(34,197,94,.07); }
+.alert-badge.med  { border-color: var(--amber);  color: var(--amber);  background: rgba(245,158,11,.07); }
+.alert-badge.high { border-color: var(--red);    color: var(--red);    background: rgba(239,68,68,.07); }
+.alert-badge.crit { border-color: var(--red);    color: #fff;          background: rgba(239,68,68,.35); animation: blink .6s step-end infinite; }
+@keyframes blink { 50% { opacity: .4; } }
+
+/* ── Legend ── */
+#legend { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); }
+.leg { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--text2); font-family: var(--font-mono); }
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* ── Reset / action buttons ── */
+.action-btn {
+  display: block; width: 100%; padding: 9px 0;
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: var(--radius); color: var(--text);
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+  letter-spacing: .05em; cursor: pointer; text-align: center;
+  transition: all .15s; margin-bottom: 8px;
+}
+.action-btn:hover { background: rgba(99,102,241,.15); border-color: var(--accent2); }
+.action-btn.red { border-color: var(--red2); color: var(--red); }
+.action-btn.red:hover { background: rgba(239,68,68,.1); }
+
+/* ── Win / lose overlay ── */
+#overlay {
+  display: none; position: absolute; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.82); align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px; border-radius: 0;
+}
+#overlay.show { display: flex; }
+#overlay-icon { font-size: 52px; }
+#overlay-title { font-family: var(--font-ui); font-size: 24px; font-weight: 700; letter-spacing: .08em; }
+#overlay-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text2); text-align: center; max-width: 340px; line-height: 1.7; }
+#overlay-score { font-family: var(--font-mono); font-size: 22px; color: var(--accent2); }
+#overlay-btn {
+  margin-top: 8px; padding: 10px 28px;
+  background: var(--accent); border: none; border-radius: var(--radius);
+  color: #fff; font-family: var(--font-ui); font-size: 14px; font-weight: 600;
+  letter-spacing: .06em; cursor: pointer; transition: background .15s;
+}
+#overlay-btn:hover { background: #4f46e5; }
+
+/* Def results table */
+.def-results { width: 100%; font-family: var(--font-mono); font-size: 10px; border-collapse: collapse; }
+.def-results td { padding: 4px 6px; border-bottom: 1px solid var(--bg4); }
+.def-results .lbl { color: var(--text2); }
+.def-results .val-ok  { color: var(--green); }
+.def-results .val-bad { color: var(--red); }
+.def-results .val-warn{ color: var(--amber); }
+
+/* tooltips */
+[title] { cursor: help; }
+
+/* responsive tweak */
+@media (max-width: 900px) {
+  #main { grid-template-columns: 1fr; }
+  #right-col { height: auto; border-top: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     HEADER
+══════════════════════════════════════ -->
+<div id="header">
+  <h1>CYBER<span>STRIKE</span></h1>
+  <span id="mode-badge" class="hdr-badge atk">MODO: ATACANTE</span>
+  <span id="phase-badge" class="hdr-badge atk">FASE 1 / 5</span>
+
+  <div id="score-display">
+    <div class="score-item">
+      <div class="lbl">PUNTOS ATK</div>
+      <div class="val red" id="atk-score-disp">0</div>
+    </div>
+    <div class="score-item">
+      <div class="lbl">PUNTOS DEF</div>
+      <div class="val green" id="def-score-disp">0</div>
+    </div>
+    <div class="score-item">
+      <div class="lbl">ATAQUES BLOQ.</div>
+      <div class="val" id="blocked-disp" style="color:var(--cyan)">0</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODE TABS
+══════════════════════════════════════ -->
+<div id="mode-bar">
+  <button class="mode-tab atk active" onclick="switchMode('atk')">⚔ Atacante</button>
+  <button class="mode-tab def" onclick="switchMode('def')">🛡 Defensor</button>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN
+══════════════════════════════════════ -->
+<div id="main">
+
+  <!-- LEFT: MAP + TERMINAL -->
+  <div id="left-col">
+    <div id="map-wrap">
+      <div id="map-label">[ RED CORPORATIVA — GUATEMALA, S.A. ] ─ Topología lógica</div>
+
+      <svg id="net-svg" viewBox="0 0 700 420" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5"
+            markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke"
+              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <!-- glow filter for owned nodes -->
+          <filter id="glow-green" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow-red" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="4" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- Zone backgrounds -->
+        <rect x="4" y="30" width="692" height="75" rx="6" fill="rgba(255,100,100,.03)" stroke="rgba(239,68,68,.12)" stroke-width=".5"/>
+        <rect x="4" y="135" width="692" height="78" rx="6" fill="rgba(100,120,255,.03)" stroke="rgba(99,102,241,.1)" stroke-width=".5"/>
+        <rect x="4" y="245" width="692" height="85" rx="6" fill="rgba(100,200,255,.03)" stroke="rgba(6,182,212,.1)" stroke-width=".5"/>
+        <rect x="4" y="362" width="692" height="52" rx="6" fill="rgba(255,50,50,.04)" stroke="rgba(239,68,68,.18)" stroke-width=".5"/>
+
+        <!-- Zone labels -->
+        <text x="16" y="22" font-size="8" fill="rgba(239,68,68,.5)" font-family="'Share Tech Mono',monospace" letter-spacing=".12em">ZONA PÚBLICA / EXTERIOR</text>
+        <text x="16" y="128" font-size="8" fill="rgba(99,102,241,.6)" font-family="'Share Tech Mono',monospace" letter-spacing=".12em">DMZ</text>
+        <text x="16" y="238" font-size="8" fill="rgba(6,182,212,.6)" font-family="'Share Tech Mono',monospace" letter-spacing=".12em">RED INTERNA — 10.0.0.0/8</text>
+        <text x="16" y="356" font-size="8" fill="rgba(239,68,68,.7)" font-family="'Share Tech Mono',monospace" letter-spacing=".12em">SERVIDOR CORE — SEGMENTO RESTRINGIDO</text>
+
+        <!-- Static infrastructure lines -->
+        <!-- AP → FW -->
+        <line x1="178" y1="68" x2="258" y2="68" stroke="rgba(99,102,241,.25)" stroke-width="1.5"/>
+        <!-- FW → IDS -->
+        <line x1="318" y1="68" x2="398" y2="68" stroke="rgba(34,197,94,.2)" stroke-width="1"/>
+        <!-- FW → Web -->
+        <line x1="290" y1="86" x2="270" y2="155" stroke="rgba(99,102,241,.2)" stroke-width="1"/>
+        <!-- Web → App -->
+        <line x1="240" y1="185" x2="230" y2="263" stroke="rgba(99,102,241,.2)" stroke-width="1"/>
+        <!-- App → HR -->
+        <line x1="215" y1="285" x2="140" y2="285" stroke="rgba(6,182,212,.15)" stroke-width="1"/>
+        <!-- App → Admin -->
+        <line x1="255" y1="285" x2="360" y2="285" stroke="rgba(6,182,212,.15)" stroke-width="1"/>
+        <!-- App → DB -->
+        <line x1="235" y1="300" x2="450" y2="374" stroke="rgba(239,68,68,.2)" stroke-width="1" stroke-dasharray="4 3"/>
+        <!-- VPN endpoint -->
+        <line x1="530" y1="68" x2="530" y2="138" stroke="rgba(245,158,11,.15)" stroke-width="1" stroke-dasharray="3 3"/>
+        <!-- VPN → Internal -->
+        <line x1="530" y1="198" x2="450" y2="268" stroke="rgba(245,158,11,.12)" stroke-width="1" stroke-dasharray="3 3"/>
+
+        <!-- ATTACK FLOW LINES (animated, hidden by default) -->
+        <line class="flow-line" id="fl-ap"    x1="84"  y1="68"  x2="170" y2="68"  stroke="#ef4444" stroke-width="1.5" opacity="0" marker-end="url(#arr)"/>
+        <line class="flow-line" id="fl-fw"    x1="188" y1="68"  x2="250" y2="68"  stroke="#ef4444" stroke-width="1.5" opacity="0" marker-end="url(#arr)"/>
+        <line class="flow-line" id="fl-web"   x1="290" y1="82"  x2="268" y2="148" stroke="#ef4444" stroke-width="1.5" opacity="0" marker-end="url(#arr)"/>
+        <line class="flow-line" id="fl-app"   x1="238" y1="182" x2="228" y2="256" stroke="#f97316" stroke-width="1.5" opacity="0" marker-end="url(#arr)"/>
+        <line class="flow-line" id="fl-db"    x1="230" y1="296" x2="438" y2="368" stroke="#ef4444" stroke-width="2"   opacity="0" marker-end="url(#arr)"/>
+        <line class="flow-line" id="fl-admin" x1="256" y1="275" x2="360" y2="270" stroke="#f97316" stroke-width="1.5" opacity="0" marker-end="url(#arr)"/>
+
+        <!-- DEFENSE SHIELD INDICATORS -->
+        <g id="shield-ap"    opacity="0"><text x="128" y="38"  font-size="14" text-anchor="middle">🛡</text></g>
+        <g id="shield-fw"    opacity="0"><text x="288" y="38"  font-size="14" text-anchor="middle">🛡</text></g>
+        <g id="shield-web"   opacity="0"><text x="240" y="138" font-size="14" text-anchor="middle">🛡</text></g>
+        <g id="shield-ids"   opacity="0"><text x="428" y="38"  font-size="14" text-anchor="middle">🔔</text></g>
+        <g id="shield-vpn"   opacity="0"><text x="560" y="50"  font-size="14" text-anchor="middle">🛡</text></g>
+        <g id="shield-app"   opacity="0"><text x="200" y="248" font-size="14" text-anchor="middle">🛡</text></g>
+        <g id="shield-db"    opacity="0"><text x="420" y="358" font-size="14" text-anchor="middle">🛡</text></g>
+
+        <!-- ══ NODE GROUPS ══ -->
+
+        <!-- Attacker -->
+        <g class="net-node" id="node-attacker" onclick="selectNode('attacker')" style="cursor:pointer">
+          <circle cx="52" cy="68" r="22" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.5"/>
+          <text x="52" y="63" text-anchor="middle" font-size="16">💻</text>
+          <text x="52" y="79" text-anchor="middle" font-size="8" fill="#818cf8" font-family="'Share Tech Mono',monospace">ATACANTE</text>
+        </g>
+        <circle class="pulse-ring" cx="52" cy="68" r="24" stroke="#6366f1" stroke-width="1.5"/>
+
+        <!-- AP WiFi -->
+        <g class="net-node" id="node-ap" onclick="selectNode('ap')" style="cursor:pointer">
+          <rect x="98"  y="46" width="80" height="44" rx="6" fill="#0d1117" stroke="rgba(99,102,241,.4)" stroke-width="1.5" id="rect-ap"/>
+          <text x="138" y="66" text-anchor="middle" font-size="14">📡</text>
+          <text x="138" y="81" text-anchor="middle" font-size="8" fill="#818cf8" font-family="'Share Tech Mono',monospace">AP WiFi</text>
+        </g>
+        <text id="own-ap" x="138" y="43" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+        <text id="blk-ap" x="158" y="43" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- Firewall -->
+        <g class="net-node" id="node-fw" onclick="selectNode('fw')" style="cursor:pointer">
+          <rect x="258" y="46" width="80" height="44" rx="6" fill="#0d1117" stroke="rgba(245,158,11,.4)" stroke-width="1.5" id="rect-fw"/>
+          <text x="298" y="66" text-anchor="middle" font-size="14">🔥</text>
+          <text x="298" y="81" text-anchor="middle" font-size="8" fill="#fbbf24" font-family="'Share Tech Mono',monospace">Firewall</text>
+        </g>
+        <text id="own-fw"  x="298" y="43" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+        <text id="blk-fw"  x="318" y="43" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- IDS/SOC -->
+        <g class="net-node" id="node-ids" onclick="selectNode('ids')" style="cursor:pointer">
+          <rect x="398" y="46" width="80" height="44" rx="6" fill="#0d1117" stroke="rgba(34,197,94,.4)" stroke-width="1.5" id="rect-ids"/>
+          <text x="438" y="66" text-anchor="middle" font-size="14">👁</text>
+          <text x="438" y="81" text-anchor="middle" font-size="8" fill="#4ade80" font-family="'Share Tech Mono',monospace">IDS / SOC</text>
+        </g>
+
+        <!-- VPN Gateway -->
+        <g class="net-node" id="node-vpn" onclick="selectNode('vpn')" style="cursor:pointer">
+          <rect x="490" y="46" width="80" height="44" rx="6" fill="#0d1117" stroke="rgba(245,158,11,.3)" stroke-width="1.5" id="rect-vpn"/>
+          <text x="530" y="66" text-anchor="middle" font-size="14">🔒</text>
+          <text x="530" y="81" text-anchor="middle" font-size="8" fill="#fbbf24" font-family="'Share Tech Mono',monospace">VPN GW</text>
+        </g>
+        <text id="own-vpn" x="530" y="43" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+        <text id="blk-vpn" x="550" y="43" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- Web Server -->
+        <g class="net-node" id="node-web" onclick="selectNode('web')" style="cursor:pointer">
+          <rect x="195" y="148" width="90" height="44" rx="6" fill="#0d1117" stroke="rgba(99,102,241,.35)" stroke-width="1.5" id="rect-web"/>
+          <text x="240" y="168" text-anchor="middle" font-size="14">🌐</text>
+          <text x="240" y="183" text-anchor="middle" font-size="8" fill="#60a5fa" font-family="'Share Tech Mono',monospace">Web Server</text>
+        </g>
+        <text id="own-web" x="240" y="144" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+        <text id="blk-web" x="260" y="144" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- SIEM -->
+        <g class="net-node" id="node-siem" onclick="selectNode('siem')" style="cursor:pointer">
+          <rect x="490" y="148" width="90" height="44" rx="6" fill="#0d1117" stroke="rgba(20,184,166,.3)" stroke-width="1.5" id="rect-siem"/>
+          <text x="535" y="168" text-anchor="middle" font-size="14">📊</text>
+          <text x="535" y="183" text-anchor="middle" font-size="8" fill="#2dd4bf" font-family="'Share Tech Mono',monospace">SIEM</text>
+        </g>
+
+        <!-- App Server -->
+        <g class="net-node" id="node-app" onclick="selectNode('app')" style="cursor:pointer">
+          <rect x="185" y="258" width="90" height="44" rx="6" fill="#0d1117" stroke="rgba(139,92,246,.35)" stroke-width="1.5" id="rect-app"/>
+          <text x="230" y="278" text-anchor="middle" font-size="14">⚙️</text>
+          <text x="230" y="293" text-anchor="middle" font-size="8" fill="#c4b5fd" font-family="'Share Tech Mono',monospace">App Server</text>
+        </g>
+        <text id="own-app"  x="230" y="254" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+        <text id="blk-app"  x="250" y="254" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- WS-RRHH -->
+        <g class="net-node" id="node-hr" onclick="selectNode('hr')" style="cursor:pointer">
+          <rect x="70" y="258" width="80" height="44" rx="6" fill="#0d1117" stroke="rgba(99,102,241,.25)" stroke-width="1.5" id="rect-hr"/>
+          <text x="110" y="278" text-anchor="middle" font-size="13">🖥</text>
+          <text x="110" y="293" text-anchor="middle" font-size="8" fill="#818cf8" font-family="'Share Tech Mono',monospace">WS-RRHH</text>
+        </g>
+        <text id="own-hr" x="110" y="254" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+
+        <!-- WS-Admin -->
+        <g class="net-node" id="node-admin" onclick="selectNode('admin')" style="cursor:pointer">
+          <rect x="360" y="258" width="82" height="44" rx="6" fill="#0d1117" stroke="rgba(99,102,241,.25)" stroke-width="1.5" id="rect-admin"/>
+          <text x="401" y="278" text-anchor="middle" font-size="13">🖥</text>
+          <text x="401" y="293" text-anchor="middle" font-size="8" fill="#818cf8" font-family="'Share Tech Mono',monospace">WS-Admin</text>
+        </g>
+        <text id="own-admin"  x="401" y="254" text-anchor="middle" font-size="11" fill="#22c55e" opacity="0">●</text>
+        <text id="blk-admin"  x="421" y="254" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- DB SERVER -->
+        <g class="net-node" id="node-db" onclick="selectNode('db')" style="cursor:pointer">
+          <rect x="418" y="368" width="110" height="38" rx="6" fill="#1a0808" stroke="rgba(239,68,68,.5)" stroke-width="2" id="rect-db"/>
+          <text x="473" y="383" text-anchor="middle" font-size="10" fill="#fca5a5" font-family="'Share Tech Mono',monospace">🗄 DB SERVER</text>
+          <text x="473" y="397" text-anchor="middle" font-size="7" fill="rgba(252,165,165,.5)" font-family="'Share Tech Mono',monospace">SQL SERVER 2019</text>
+        </g>
+        <text id="own-db" x="473" y="364" text-anchor="middle" font-size="11" fill="#ef4444" opacity="0">💀</text>
+        <text id="blk-db" x="498" y="364" text-anchor="middle" font-size="11" fill="#06b6d4" opacity="0">🛡</text>
+
+        <!-- DB glow ring (win indicator) -->
+        <circle id="db-glow" cx="473" cy="387" r="30" fill="none" stroke="rgba(239,68,68,.0)" stroke-width="2"/>
+
+      </svg>
+
+      <!-- Overlay -->
+      <div id="overlay">
+        <div id="overlay-icon">🏆</div>
+        <div id="overlay-title" style="color:#ef4444">MISIÓN CUMPLIDA</div>
+        <div id="overlay-sub">Has exfiltrado la base de datos. En un entorno real, esto implicaría exposición de datos de miles de clientes y sanciones regulatorias.</div>
+        <div id="overlay-score"></div>
+        <button id="overlay-btn" onclick="resetGame()">↺ Nueva Partida</button>
+      </div>
+    </div>
+
+    <!-- TERMINAL -->
+    <div id="terminal-wrap">
+      <div id="terminal-label">[ TERMINAL — OUTPUT EN TIEMPO REAL ]</div>
+      <div id="terminal">
+        <span class="t-sys">[*] CyberStrike v2.1 — Simulador Educativo de Pentesting y Defensa</span><br>
+        <span class="t-dim">[*] Escenario: Red Corporativa Mediana — Guatemala, S.A.</span><br>
+        <span class="t-dim">[*] ADVERTENCIA: Simulación educativa. Ningún sistema real resulta afectado.</span><br>
+        <span class="t-prompt">root@kali:~# </span><span>Selecciona modo (ATACANTE / DEFENSOR) y usa las herramientas del panel derecho.</span><br>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-col">
+
+    <!-- Mission -->
+    <div class="rpanel-section">
+      <h3>MISIÓN ACTUAL</h3>
+      <div id="mission-title">Fase 1 — Reconocimiento WiFi</div>
+      <div class="prog-bar" style="margin-top:6px"><div class="prog-fill atk" id="prog-fill" style="width:0%"></div></div>
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3)" id="phase-sub">Objetivos completados: 0 / 5</div>
+    </div>
+
+    <!-- Stealth / Alert -->
+    <div class="rpanel-section">
+      <h3>INDICADORES</h3>
+      <div class="meter-row">
+        <span class="meter-lbl">SIGILO</span>
+        <div class="meter-bar"><div class="meter-fill" id="stealth-fill" style="width:100%;background:var(--green)"></div></div>
+        <span class="meter-val" id="stealth-val">100%</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">DETECCIÓN</span>
+        <div class="meter-bar"><div class="meter-fill" id="detect-fill" style="width:0%;background:var(--red)"></div></div>
+        <span class="meter-val" id="detect-val">0%</span>
+      </div>
+      <div style="margin-top:6px" id="alert-badge-wrap">
+        <span class="alert-badge low" id="alert-badge">● ALERTA: BAJA</span>
+      </div>
+    </div>
+
+    <!-- Tools (ATK/DEF swap) -->
+    <div class="rpanel-section">
+      <h3 id="tools-label">HERRAMIENTAS — ATACANTE</h3>
+      <div id="tools-grid"></div>
+    </div>
+
+    <!-- Defender controls panel (hidden in atk mode) -->
+    <div class="rpanel-section" id="def-controls-panel" style="display:none">
+      <h3>CONTROLES DE DEFENSA</h3>
+      <div id="def-controls-list"></div>
+    </div>
+
+    <!-- Node info -->
+    <div class="rpanel-section">
+      <h3>NODO SELECCIONADO</h3>
+      <div id="node-info">Selecciona un nodo en el mapa.</div>
+    </div>
+
+    <!-- Def results (hidden in atk mode) -->
+    <div class="rpanel-section" id="def-results-panel" style="display:none">
+      <h3>ESTADO DE DEFENSA</h3>
+      <table class="def-results" id="def-results-table">
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Actions -->
+    <div class="rpanel-section">
+      <button class="action-btn red" onclick="resetGame()">↺ Reiniciar Partida</button>
+      <button class="action-btn" onclick="exportReport()">📄 Exportar Reporte</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <div class="leg"><span class="leg-dot" style="background:#6366f1"></span>Atacante</div>
+  <div class="leg"><span class="leg-dot" style="background:#22c55e"></span>Comprometido</div>
+  <div class="leg"><span class="leg-dot" style="background:#f59e0b"></span>En progreso</div>
+  <div class="leg"><span class="leg-dot" style="background:#ef4444"></span>Objetivo final</div>
+  <div class="leg"><span class="leg-dot" style="background:#06b6d4"></span>Bloqueado (def)</div>
+  <div class="leg"><span class="leg-dot" style="background:#404760"></span>Sin comprometer</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   GAME ENGINE
+═══════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+
+/* ── STATE ─────────────────────────── */
+const GS = {
+  mode: 'atk',          // 'atk' | 'def'
+  phase: 0,
+  atkScore: 0,
+  defScore: 0,
+  stealth: 100,
+  alertLevel: 0,
+  blocked: 0,
+  owned: new Set(['attacker']),
+  blockedNodes: new Set(),
+  selected: null,
+  busy: false,
+  phasesCompleted: 0,
+  totalPhases: 5,
+};
+
+const usedTools = new Set();   // "phaseId:toolId"
+const defControls = {};        // controlId → boolean
+
+/* ── PHASES ────────────────────────── */
+const PHASES = [
+  {
+    id:0, label:'Fase 1 — Reconocimiento WiFi', target:'ap',
+    tools:[
+      {id:'airodump',  name:'airodump-ng',      cost:2,  score:80,  req:[],           desc:'Escaneo pasivo. Captura BSSIDs y clientes conectados.'},
+      {id:'handshake', name:'airocrack-ng',      cost:10, score:120, req:['airodump'], desc:'Captura handshake WPA2. Diccionario rockyou.txt.'},
+      {id:'evil-twin', name:'hostapd-wpe',       cost:22, score:150, req:['airodump'], desc:'AP gemelo malicioso. Captura creds EAP.'},
+      {id:'wps',       name:'wash / reaver',     cost:18, score:100, req:['airodump'], desc:'Detecta WPS activo. Brute force al PIN WPS.'},
+    ],
+    ownedNodes:['ap'], advanceAfter:2,
+    successMsg:'✅ Conectado a red WiFi corporativa. IP obtenida por DHCP.',
+  },
+  {
+    id:1, label:'Fase 2 — Bypass de Firewall', target:'fw',
+    tools:[
+      {id:'nmap',       name:'nmap -sS',          cost:5,  score:100, req:[],        desc:'SYN scan sigiloso. Mapea puertos abiertos.'},
+      {id:'vuln-scan',  name:'nmap --script vuln', cost:12, score:130, req:['nmap'], desc:'NSE vuln scan. Busca CVEs en servicios expuestos.'},
+      {id:'fw-bypass',  name:'hping3 -S --frag',   cost:20, score:160, req:['nmap'], desc:'Fragmentación IP. Bypass de ACL del firewall.'},
+      {id:'vpn-hijack', name:'OpenVPN MITM',        cost:30, score:200, req:['vuln-scan'], desc:'Intercepta túnel VPN. CVE-2018-7158.'},
+    ],
+    ownedNodes:['fw'], advanceAfter:2,
+    successMsg:'✅ Firewall bypassado. Acceso a la DMZ conseguido.',
+  },
+  {
+    id:2, label:'Fase 3 — Comprometer Web Server', target:'web',
+    tools:[
+      {id:'dirb',     name:'gobuster',          cost:10, score:80,  req:[],        desc:'Brute force de rutas. Descubre /admin /.git expuesto.'},
+      {id:'sqli',     name:'sqlmap',            cost:15, score:150, req:['dirb'],  desc:'SQL Injection. Extrae usuarios y hashes.'},
+      {id:'webshell', name:'weevely / c99.php', cost:25, score:200, req:['dirb'],  desc:'Webshell PHP vía CVE-2021-41773. RCE.'},
+      {id:'lfi',      name:'LFI ../../../../',  cost:20, score:170, req:['dirb'],  desc:'Local File Inclusion. Lee /etc/passwd y shadow.'},
+    ],
+    ownedNodes:['web'], advanceAfter:2,
+    successMsg:'✅ Web Server comprometido. Shell como www-data.',
+  },
+  {
+    id:3, label:'Fase 4 — Movimiento Lateral', target:'app',
+    tools:[
+      {id:'lpe',   name:'linpeas.sh',          cost:8,  score:120, req:[],          desc:'Privilege escalation. SUID / sudo misconfig.'},
+      {id:'pivot', name:'proxychains',         cost:12, score:130, req:['lpe'],     desc:'Pivoting a red interna. SOCKS5 por webshell.'},
+      {id:'creds', name:'LaZagne / mimikatz',  cost:25, score:200, req:['pivot'],   desc:'Dump de creds en memoria. Hashes NTLM.'},
+      {id:'smb',   name:'CrackMapExec PTH',    cost:30, score:250, req:['creds'],   desc:'Pass-the-Hash SMB. Propaga a App Server y Admin.'},
+    ],
+    ownedNodes:['app','admin'], advanceAfter:2,
+    successMsg:'✅ App Server y WS-Admin comprometidos. Creds de DB en config.',
+  },
+  {
+    id:4, label:'Fase 5 — Exfiltración DB', target:'db',
+    tools:[
+      {id:'db-enum',  name:'nmap -p 1433,3306',    cost:5,  score:100, req:[],            desc:'Enumera SQL Server / MySQL. Versión y config.'},
+      {id:'db-brute', name:'hydra mssql',           cost:28, score:180, req:['db-enum'],   desc:'Brute force SA. Diccionario de passwords por defecto.'},
+      {id:'xp-cmd',   name:'xp_cmdshell enable',    cost:35, score:300, req:['db-enum'],   desc:'Activa xp_cmdshell. OS commands como SYSTEM.'},
+      {id:'exfil',    name:'DNS tunneling / impacket',cost:20,score:500, req:['xp-cmd'],   desc:'Exfiltra dump de tablas críticas. Covert channel DNS.'},
+    ],
+    ownedNodes:['db'], advanceAfter:2,
+    successMsg:'💀 BASE DE DATOS EXFILTRADA. Misión del atacante completada.',
+  },
+];
+
+/* ── DEFENSE CONTROLS ──────────────── */
+const DEF_CONTROLS = [
+  {id:'wpa3',      label:'WPA3 + 802.1X (AP)',     desc:'Reemplaza WPA2-PSK. Elimina ataques de handshake.',        blocks:'ap',    scoreVal:120},
+  {id:'waf',       label:'WAF Mod-Security',        desc:'Bloquea SQLi, LFI y webshell en capa 7.',                 blocks:'web',   scoreVal:150},
+  {id:'ids-tune',  label:'Sintonizar reglas IDS',   desc:'Activa reglas Snort para detectar nmap/airodump.',        blocks:null,    scoreVal:80,  reducesDetect:true},
+  {id:'patch-fw',  label:'Parchar CVEs Firewall',   desc:'Aplica últimos parches al Palo Alto. Elimina CVEs.',      blocks:'fw',    scoreVal:130},
+  {id:'mfa',       label:'MFA VPN (Duo/Azure AD)',  desc:'Segundo factor en VPN. Invalida PTH y creds robadas.',    blocks:'vpn',   scoreVal:140},
+  {id:'edr',       label:'EDR en endpoints',        desc:'CrowdStrike/ESET. Detecta mimikatz y lateral movement.',  blocks:'admin', scoreVal:160},
+  {id:'db-hardening','label':'Hardening SQL Server',desc:'Deshabilita xp_cmdshell. SA desactivado. Least privilege.',blocks:'db',   scoreVal:200},
+  {id:'siem-alerts','label':'SIEM correlación',     desc:'Azure Sentinel / Splunk. Correlación de eventos críticos.',blocks:null,   scoreVal:100, reducesDetect:true},
+  {id:'network-seg','label':'Micro-segmentación',   desc:'VLAN + ACL. Bloquea movimiento lateral App→DB.',          blocks:'app',   scoreVal:180},
+];
+DEF_CONTROLS.forEach(c => { defControls[c.id] = false; });
+
+/* ══════════════════════════════════════
+   TERMINAL
+══════════════════════════════════════ */
+function log(msg, cls='') {
+  const t = $('terminal');
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.innerHTML = msg;
+  t.appendChild(d);
+  t.scrollTop = t.scrollHeight;
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/* ══════════════════════════════════════
+   UI UPDATES
+══════════════════════════════════════ */
+function updateStealth() {
+  const s = Math.max(0, Math.round(GS.stealth));
+  const d = Math.min(100, 100 - s);
+  $('stealth-fill').style.width = s + '%';
+  $('stealth-fill').style.background = s > 60 ? 'var(--green)' : s > 30 ? 'var(--amber)' : 'var(--red)';
+  $('stealth-val').textContent = s + '%';
+  $('detect-fill').style.width = d + '%';
+  $('detect-val').textContent = d + '%';
+  GS.alertLevel = s > 70 ? 0 : s > 40 ? 1 : s > 15 ? 2 : 3;
+  const labels = ['● ALERTA: BAJA','◆ ALERTA: MEDIA','▲ ALERTA: ALTA','■ ALERTA: CRÍTICA'];
+  const cls    = ['low','med','high','crit'];
+  const b = $('alert-badge');
+  b.textContent = labels[GS.alertLevel];
+  b.className = 'alert-badge ' + cls[GS.alertLevel];
+}
+
+function updateProgress() {
+  const ph = PHASES[Math.min(GS.phase, 4)];
+  $('mission-title').textContent = ph.label;
+  $('prog-fill').style.width = (GS.phase / GS.totalPhases * 100) + '%';
+  $('phase-badge').textContent = `FASE ${GS.phase + 1} / 5`;
+  const done = [...usedTools].filter(k => k.startsWith(GS.phase + ':')).length;
+  $('phase-sub').textContent = `Objetivos completados: ${done} / ${ph.tools.length}`;
+}
+
+function updateScores() {
+  $('atk-score-disp').textContent = GS.atkScore;
+  $('def-score-disp').textContent = GS.defScore;
+  $('blocked-disp').textContent = GS.blocked;
+}
+
+function setNodeOwned(id) {
+  const rect = $('rect-' + id);
+  const own  = $('own-'  + id);
+  if (rect) { rect.style.stroke = 'rgba(239,68,68,.8)'; rect.style.filter = 'url(#glow-red)'; }
+  if (own)  { own.style.opacity = '1'; }
+}
+
+function setNodeBlocked(id) {
+  const rect = $('rect-' + id);
+  const blk  = $('blk-'  + id);
+  if (rect) { rect.style.stroke = 'rgba(6,182,212,.9)'; }
+  if (blk)  { blk.style.opacity = '1'; }
+  const sh = $('shield-' + id);
+  if (sh) sh.style.opacity = '1';
+}
+
+/* ══════════════════════════════════════
+   NODE SELECT
+══════════════════════════════════════ */
+const NODE_INFO = {
+  attacker:  {name:'Tu máquina Kali Linux', detail:'IP: 192.168.99.5 | OS: Kali 2024.1 | Herramientas preinstaladas.', status:'ok'},
+  ap:        {name:'AP WiFi Corporativo',    detail:'Cisco Aironet 2800. WPA2-PSK (vulnerable). Canal 6. 47 clientes.', status:'warn'},
+  fw:        {name:'Firewall Palo Alto PA-220', detail:'Última actualización: 18 meses. CVE-2021-41773 sin parche. App-ID activo.', status:'warn'},
+  ids:       {name:'IDS Snort 3 / SOC 24×7', detail:'Reglas base Emerging Threats. Sin sintonizar para esta red.', status:'ok'},
+  vpn:       {name:'VPN Gateway OpenVPN',    detail:'OpenVPN 2.4.5. CVE-2018-7158. Sin MFA habilitado.', status:'warn'},
+  web:       {name:'Web Server Apache 2.4.49', detail:'CVE-2021-41773 presente. PHP 7.4. .git/ expuesto en producción.', status:'bad'},
+  siem:      {name:'SIEM (Microsoft Sentinel)', detail:'Sin reglas de correlación activas para esta infraestructura.', status:'warn'},
+  app:       {name:'App Server Tomcat 9.0', detail:'Spring Boot 2.5. Credenciales DB en texto plano en context.xml.', status:'bad'},
+  hr:        {name:'Workstation RRHH',       detail:'Windows 10 1909. SMBv2. Sin EDR. Usuario: jperez / P@ssw0rd.', status:'bad'},
+  admin:     {name:'PC Administrador de Red', detail:'Windows Server 2019. NTLM habilitado. Acceso privilegiado AD.', status:'bad'},
+  db:        {name:'SQL Server 2019 — OBJETIVO FINAL', detail:'xp_cmdshell habilitado. SA con password por defecto. PII 187K registros.', status:'bad'},
+};
+
+function selectNode(id) {
+  GS.selected = id;
+  const info = NODE_INFO[id];
+  if (!info) return;
+  const clr = {ok:'node-status-ok', warn:'node-status-warn', bad:'node-status-bad'}[info.status] || '';
+  const ownTxt = GS.owned.has(id) ? ' <span class="node-status-bad">◆ COMPROMETIDO</span>' : '';
+  const blkTxt = GS.blockedNodes.has(id) ? ' <span class="node-status-ok">🛡 BLOQUEADO</span>' : '';
+  $('node-info').innerHTML =
+    `<strong>${info.name}</strong>${ownTxt}${blkTxt}<br><br><span class="t-dim">${info.detail}</span>`;
+}
+
+/* ══════════════════════════════════════
+   TOOL RENDERING
+══════════════════════════════════════ */
+function renderTools() {
+  const grid = $('tools-grid');
+  grid.innerHTML = '';
+  if (GS.mode === 'atk') {
+    const ph = PHASES[Math.min(GS.phase, 4)];
+    ph.tools.forEach(t => {
+      const key   = GS.phase + ':' + t.id;
+      const done  = usedTools.has(key);
+      const reqOk = t.req.every(r => usedTools.has(GS.phase + ':' + r));
+      const blk   = GS.blockedNodes.has(ph.target);
+      const dis   = done || !reqOk || GS.busy || (blk && t.id !== 'airodump' && t.id !== 'nmap' && t.id !== 'dirb' && t.id !== 'lpe' && t.id !== 'db-enum');
+      const btn   = document.createElement('button');
+      btn.className = 'tool-btn' + (done ? ' used' : '');
+      btn.disabled  = dis;
+      btn.title     = t.desc;
+      btn.innerHTML = `<span class="tb-name">${done ? '✔ ' : ''}${t.name}</span><span class="tb-cost">-${t.cost}% sigilo  +${t.score}pts</span>`;
+      if (!dis && !done) btn.onclick = () => useTool(ph, t);
+      grid.appendChild(btn);
+    });
+  } else {
+    DEF_CONTROLS.forEach(c => {
+      const active = defControls[c.id];
+      const btn = document.createElement('button');
+      btn.className = 'tool-btn def-btn' + (active ? ' active-control used' : '');
+      btn.title = c.desc;
+      btn.innerHTML = `<span class="tb-name">${active ? '🛡 ' : ''}${c.label}</span><span class="tb-cost">+${c.scoreVal} pts defensa</span>`;
+      btn.onclick = () => toggleDefControl(c);
+      grid.appendChild(btn);
+    });
+  }
+}
+
+/* ══════════════════════════════════════
+   ATK TOOL USE
+══════════════════════════════════════ */
+async function useTool(ph, tool) {
+  if (GS.busy) return;
+  GS.busy = true;
+  renderTools();
+
+  // Check if blocked
+  const blocked = GS.blockedNodes.has(ph.target);
+  const isDetected = GS.alertLevel >= 2 && defControls['ids-tune'];
+
+  // Show flow line
+  const flowId = {ap:'fl-ap', fw:'fl-fw', web:'fl-web', app:'fl-app', db:'fl-db', admin:'fl-admin'}[ph.target];
+  if (flowId) { const fl = $(flowId); if (fl) fl.style.opacity = '1'; }
+
+  log(`<span class="t-prompt">root@kali:~# </span><span>${tool.name}</span>`);
+  await delay(400);
+
+  // Get tool output
+  const outputs = getToolOutput(ph.id, tool.id);
+  for (const line of outputs) {
+    await delay(280 + Math.random() * 200);
+    log(`<span class="${line.cls||''}">${line.text}</span>`);
+  }
+
+  await delay(400);
+
+  // IDS detection chance
+  if (isDetected && tool.cost > 15) {
+    log(`<span class="t-def">[IDS] ⚠ Actividad anómala detectada en ${ph.target.toUpperCase()}. Alerta generada en SIEM.</span>`);
+    GS.defScore += 40;
+    updateScores();
+  }
+
+  if (blocked) {
+    log(`<span class="t-def">[DEFENSA] 🛡 Ataque bloqueado por control activo. Herramienta neutralizada.</span>`);
+    GS.stealth -= Math.floor(tool.cost / 2);
+    GS.blocked++;
+    GS.defScore += 80;
+    updateScores();
+    updateStealth();
+  } else {
+    GS.stealth -= tool.cost;
+    GS.atkScore += tool.score;
+    updateScores();
+    usedTools.add(GS.phase + ':' + tool.id);
+    updateStealth();
+
+    // Count used in this phase
+    const usedInPhase = ph.tools.filter(t => usedTools.has(GS.phase + ':' + t.id)).length;
+    if (usedInPhase >= ph.advanceAfter) {
+      await delay(500);
+      log(`<span style="color:var(--green)">${ph.successMsg}</span>`);
+      ph.ownedNodes.forEach(n => {
+        GS.owned.add(n);
+        setNodeOwned(n);
+      });
+
+      GS.phase++;
+      GS.atkScore += 200;
+      updateScores();
+      updateProgress();
+
+      if (GS.phase >= GS.totalPhases) {
+        await delay(600);
+        showWin('atk');
+      }
+    }
+  }
+
+  if (flowId) { const fl = $(flowId); if (fl) fl.style.opacity = '0'; }
+  GS.busy = false;
+  renderTools();
+  updateProgress();
+}
+
+/* ══════════════════════════════════════
+   DEF CONTROL TOGGLE
+══════════════════════════════════════ */
+function toggleDefControl(ctrl) {
+  if (GS.busy) return;
+  const wasActive = defControls[ctrl.id];
+
+  defControls[ctrl.id] = !wasActive;
+
+  if (!wasActive) {
+    // Activating
+    log(`<span class="t-def">[DEF] 🛡 Control activado: ${ctrl.label}</span>`);
+    log(`<span class="t-dim">[DEF] ${ctrl.desc}</span>`);
+    GS.defScore += ctrl.scoreVal;
+    if (ctrl.blocks) {
+      GS.blockedNodes.add(ctrl.blocks);
+      setNodeBlocked(ctrl.blocks);
+      log(`<span class="t-def">[DEF] Nodo ${ctrl.blocks.toUpperCase()} protegido contra ataques.</span>`);
+    }
+    if (ctrl.reducesDetect) {
+      GS.stealth = Math.min(100, GS.stealth + 5); // boost stealth detection capacity
+      log(`<span class="t-def">[DEF] Capacidad de detección mejorada.</span>`);
+    }
+  } else {
+    // Deactivating
+    log(`<span class="t-warn">[DEF] Control desactivado: ${ctrl.label}</span>`);
+    if (ctrl.blocks) {
+      GS.blockedNodes.delete(ctrl.blocks);
+      // Remove visual
+      const blk = $('blk-' + ctrl.blocks);
+      if (blk) blk.style.opacity = '0';
+      const sh = $('shield-' + ctrl.blocks);
+      if (sh) sh.style.opacity = '0';
+      const rect = $('rect-' + ctrl.blocks);
+      if (rect && !GS.owned.has(ctrl.blocks)) {
+        rect.style.stroke = '';
+      }
+    }
+  }
+
+  updateScores();
+  updateStealth();
+  renderDefResults();
+  renderTools();
+
+  // Check if all critical nodes protected
+  const criticals = ['ap','fw','web','app','db'];
+  const allProtected = criticals.every(n => GS.blockedNodes.has(n));
+  if (allProtected) {
+    showWin('def');
+  }
+}
+
+/* ══════════════════════════════════════
+   DEF RESULTS TABLE
+══════════════════════════════════════ */
+function renderDefResults() {
+  const tbody = $('def-results-table').querySelector('tbody');
+  tbody.innerHTML = '';
+  const checks = [
+    {lbl:'AP WiFi',       id:'ap'},
+    {lbl:'Firewall',      id:'fw'},
+    {lbl:'VPN Gateway',   id:'vpn'},
+    {lbl:'Web Server',    id:'web'},
+    {lbl:'App Server',    id:'app'},
+    {lbl:'WS-Admin',      id:'admin'},
+    {lbl:'DB Server',     id:'db'},
+  ];
+  checks.forEach(c => {
+    const prot = GS.blockedNodes.has(c.id);
+    const owned = GS.owned.has(c.id);
+    const status = owned ? '<span class="val-bad">COMPROMETIDO</span>' : prot ? '<span class="val-ok">PROTEGIDO</span>' : '<span class="val-warn">EXPUESTO</span>';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="lbl">${c.lbl}</td><td>${status}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ══════════════════════════════════════
+   WIN SCREENS
+══════════════════════════════════════ */
+function showWin(winner) {
+  const ov = $('overlay');
+  if (winner === 'atk') {
+    $('overlay-icon').textContent  = '💀';
+    $('overlay-title').textContent = 'BASE DE DATOS COMPROMETIDA';
+    $('overlay-title').style.color = 'var(--red)';
+    $('overlay-sub').innerHTML = `El atacante ha exfiltrado la base de datos corporativa.<br>
+      <span style="color:var(--amber)">Datos expuestos:</span> 187,000 registros de clientes + datos financieros.<br>
+      En un entorno real: multas PDPA/GDPR + daño reputacional severo.`;
+    $('overlay-score').innerHTML = `ATK: ${GS.atkScore} pts &nbsp;|&nbsp; DEF: ${GS.defScore} pts`;
+    $('overlay-btn').style.background = 'var(--red2)';
+  } else {
+    $('overlay-icon').textContent  = '🛡';
+    $('overlay-title').textContent = '¡INFRAESTRUCTURA PROTEGIDA!';
+    $('overlay-title').style.color = 'var(--green)';
+    $('overlay-sub').innerHTML = `El equipo de defensa ha bloqueado todos los vectores de ataque.<br>
+      <span style="color:var(--green)">Controles activos:</span> ${Object.values(defControls).filter(Boolean).length} / ${DEF_CONTROLS.length}<br>
+      Ataques bloqueados: ${GS.blocked}. Excelente postura de seguridad.`;
+    $('overlay-score').innerHTML = `DEF: ${GS.defScore} pts &nbsp;|&nbsp; Bloqueados: ${GS.blocked}`;
+    $('overlay-btn').style.background = 'var(--green2)';
+  }
+  ov.classList.add('show');
+}
+
+/* ══════════════════════════════════════
+   MODE SWITCH
+══════════════════════════════════════ */
+function switchMode(mode) {
+  GS.mode = mode;
+  // Tab styles
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.mode-tab.${mode}`).classList.add('active');
+
+  // Badge
+  $('mode-badge').textContent = mode === 'atk' ? 'MODO: ATACANTE' : 'MODO: DEFENSOR';
+  $('mode-badge').className   = 'hdr-badge ' + mode;
+
+  // Tool label
+  $('tools-label').textContent = mode === 'atk' ? 'HERRAMIENTAS — ATACANTE' : 'CONTROLES — DEFENSOR';
+
+  // Show/hide def panels
+  $('def-controls-panel').style.display = mode === 'def' ? 'block' : 'none';
+  $('def-results-panel').style.display  = mode === 'def' ? 'block' : 'none';
+
+  // Progress bar color
+  $('prog-fill').className = 'prog-fill ' + mode;
+
+  if (mode === 'def') {
+    renderDefResults();
+    log(`<span class="t-def">[*] Modo DEFENSOR activado. Implementa controles para proteger la infraestructura.</span>`);
+  } else {
+    log(`<span class="t-sys">[*] Modo ATACANTE activado. Sigue el kill chain para comprometer la red.</span>`);
+  }
+
+  renderTools();
+}
+
+/* ══════════════════════════════════════
+   RESET
+══════════════════════════════════════ */
+function resetGame() {
+  GS.phase = 0; GS.atkScore = 0; GS.defScore = 0;
+  GS.stealth = 100; GS.alertLevel = 0; GS.blocked = 0;
+  GS.owned.clear(); GS.owned.add('attacker');
+  GS.blockedNodes.clear();
+  GS.selected = null; GS.busy = false;
+  usedTools.clear();
+  DEF_CONTROLS.forEach(c => { defControls[c.id] = false; });
+
+  // Reset SVG nodes
+  ['ap','fw','vpn','web','app','hr','admin','db'].forEach(id => {
+    const rect = $('rect-' + id);
+    const own  = $('own-'  + id);
+    const blk  = $('blk-'  + id);
+    const sh   = $('shield-' + id);
+    if (rect) { rect.style.stroke = ''; rect.style.filter = ''; }
+    if (own)  own.style.opacity  = '0';
+    if (blk)  blk.style.opacity  = '0';
+    if (sh)   sh.style.opacity   = '0';
+  });
+  ['fl-ap','fl-fw','fl-web','fl-app','fl-db','fl-admin'].forEach(id => {
+    const el = $(id); if (el) el.style.opacity = '0';
+  });
+
+  $('overlay').classList.remove('show');
+  $('terminal').innerHTML = '';
+  log(`<span class="t-sys">[*] CyberStrike — Nueva partida iniciada.</span>`);
+  log(`<span class="t-dim">[*] Escenario: Red Corporativa Mediana — Guatemala, S.A.</span>`);
+  log(`<span class="t-prompt">root@kali:~# </span>Sistema listo. Selecciona modo y comienza.`);
+
+  $('node-info').textContent = 'Selecciona un nodo en el mapa.';
+  updateStealth();
+  updateProgress();
+  updateScores();
+  renderTools();
+  if (GS.mode === 'def') renderDefResults();
+}
+
+/* ══════════════════════════════════════
+   EXPORT REPORT
+══════════════════════════════════════ */
+function exportReport() {
+  const now = new Date().toLocaleString('es-GT');
+  const controlled = DEF_CONTROLS.filter(c => defControls[c.id]).map(c => `  ✔ ${c.label}`).join('\n') || '  (ninguno activo)';
+  const ownedList  = [...GS.owned].filter(n => n !== 'attacker').map(n => `  ✘ ${n.toUpperCase()}`).join('\n') || '  (ninguno comprometido)';
+
+  const content = `CYBERSTRIKE — REPORTE DE SIMULACIÓN
+=====================================================
+Fecha: ${now}
+Escenario: Red Corporativa Mediana — Guatemala, S.A.
+
+RESULTADOS
+──────────────────────────────────────────────────
+Puntuación Atacante : ${GS.atkScore} pts
+Puntuación Defensor : ${GS.defScore} pts
+Ataques bloqueados  : ${GS.blocked}
+Fase alcanzada      : ${GS.phase} / 5
+Nivel de alerta     : ${'BAJA,MEDIA,ALTA,CRÍTICA'.split(',')[GS.alertLevel]}
+
+NODOS COMPROMETIDOS
+──────────────────────────────────────────────────
+${ownedList}
+
+CONTROLES DE DEFENSA ACTIVOS
+──────────────────────────────────────────────────
+${controlled}
+
+OBSERVACIONES DE SEGURIDAD
+──────────────────────────────────────────────────
+${GS.owned.has('db') ? '⚠ CRÍTICO: Base de datos comprometida. Notificación obligatoria a PDPA.' : '✔ Base de datos NO comprometida.'}
+${GS.owned.has('ap') ? '⚠ Red WiFi comprometida. Riesgo de intercepción de tráfico interno.' : '✔ Red WiFi segura.'}
+${GS.owned.has('fw') ? '⚠ Firewall bypassado. Revisar ACL y aplicar parches pendientes.' : '✔ Firewall operativo.'}
+${defControls['wpa3'] ? '✔ WPA3 activo — ataques de handshake mitigados.' : '⚠ WPA2-PSK en uso — vulnerable a airocrack.'}
+${defControls['waf']  ? '✔ WAF activo — SQLi/LFI/Webshell bloqueados.' : '⚠ Sin WAF — Web Server expuesto.'}
+${defControls['edr']  ? '✔ EDR activo — mimikatz y movimiento lateral detectados.' : '⚠ Sin EDR — creds en memoria vulnerables.'}
+${defControls['db-hardening'] ? '✔ SQL Server endurecido — xp_cmdshell desactivado.' : '⚠ xp_cmdshell habilitado — RCE disponible.'}
+
+RECOMENDACIONES (OWASP / ISO 27001 / NIST)
+──────────────────────────────────────────────────
+1. Implementar WPA3-Enterprise (802.1X) en toda la infraestructura WiFi.
+2. Aplicar parches de seguridad en ciclo mensual (Palo Alto, Apache, OpenVPN).
+3. Activar WAF en capa 7 con reglas OWASP CRS.
+4. Desactivar xp_cmdshell y aplicar principio de mínimo privilegio en SQL Server.
+5. Desplegar EDR (CrowdStrike/ESET Inspect) en todos los endpoints.
+6. Implementar MFA en VPN corporativa (Duo Security / Azure MFA).
+7. Segregar red con VLANs y micro-segmentación App ↔ DB.
+8. Configurar SIEM con reglas de correlación para detección temprana.
+9. Revisar y rotar credenciales de servicio en archivos de configuración.
+10. Realizar ejercicios de Red Team trimestrales.
+
+─────────────────────────────────────────────────
+Generado por CyberStrike Simulator — Uso educativo
+Universidad Mariano Gálvez / Universidad del Valle
+`;
+
+  const blob = new Blob([content], {type:'text/plain;charset=utf-8'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'cyberstrike-reporte.txt';
+  a.click(); URL.revokeObjectURL(url);
+  log(`<span class="t-cyan">[*] Reporte exportado: cyberstrike-reporte.txt</span>`);
+}
+
+/* ══════════════════════════════════════
+   TOOL OUTPUT TEXT
+══════════════════════════════════════ */
+function getToolOutput(phaseId, toolId) {
+  const DB = {
+    '0:airodump': [
+      {text:'Iniciando modo monitor: wlan0 → wlan0mon', cls:'t-dim'},
+      {text:' CH 6 ][ Elapsed: 12s', cls:'t-dim'},
+      {text:' BSSID            PWR  ENC   ESSID', cls:'t-dim'},
+      {text:' 00:11:22:33:44:55  -62  WPA2  CorpWifi-Employees  ←', cls:'t-warn'},
+      {text:' 00:AA:BB:CC:DD:EE  -78  WPA2  CorpWifi-Guest', cls:'t-dim'},
+      {text:'[+] Red objetivo identificada. WPA2-PSK detectado.', cls:''},
+    ],
+    '0:handshake': [
+      {text:'Deauth → 00:DE:AD:BE:EF:01 (3 paquetes)...', cls:'t-warn'},
+      {text:'WPA2 handshake capturado: 00:11:22:33:44:55', cls:''},
+      {text:'aircrack-ng corp.cap -w rockyou.txt (14M passwords)', cls:'t-dim'},
+      {text:'KEY FOUND! [ Guatemala2023 ]', cls:'t-warn'},
+      {text:'[+] WiFi PSK obtenida. Conectando...', cls:''},
+    ],
+    '0:evil-twin': [
+      {text:'Levantando "CorpWifi-Employees" en wlan1...', cls:'t-warn'},
+      {text:'RADIUS falso activo. Esperando clientes...', cls:'t-dim'},
+      {text:'Cliente: jperez@corp.gt.local → conectado', cls:'t-warn'},
+      {text:'EAP-PEAP creds: jperez / P@ssw0rd123', cls:'t-err'},
+      {text:'[+] Credenciales AD capturadas vía Evil Twin.', cls:''},
+    ],
+    '0:wps': [
+      {text:'Escaneando WPS activo...', cls:'t-dim'},
+      {text:'00:FF:EE:DD:CC:BB  WPS: ENABLED ← vulnerable', cls:'t-warn'},
+      {text:'Iniciando reaver PIN brute-force...', cls:'t-dim'},
+      {text:'[+] PIN WPS: 12345670 → PSK: Corp@2024', cls:''},
+    ],
+    '1:nmap': [
+      {text:'Nmap 7.94 — SYN Stealth Scan 10.1.1.0/28', cls:'t-dim'},
+      {text:'22/tcp   open   ssh      OpenSSH 7.9', cls:''},
+      {text:'80/tcp   open   http     Apache 2.4.49', cls:'t-warn'},
+      {text:'443/tcp  open   https    Apache 2.4.49', cls:'t-warn'},
+      {text:'[+] Apache 2.4.49 detectado — CVE-2021-41773 posible.', cls:''},
+    ],
+    '1:vuln-scan': [
+      {text:'NSE vuln scan iniciado...', cls:'t-dim'},
+      {text:'CVE-2021-41773 — Apache Path Traversal/RCE: VULNERABLE', cls:'t-err'},
+      {text:'CVE-2018-7158  — OpenVPN MITM: VULNERABLE', cls:'t-err'},
+      {text:'[+] Vectores confirmados.', cls:''},
+    ],
+    '1:fw-bypass': [
+      {text:'hping3 -S --frag -p 80 192.168.1.1', cls:'t-dim'},
+      {text:'Fragmentando TCP SYN (8 bytes)...', cls:'t-dim'},
+      {text:'ACL bypass en regla #14 (any→DMZ:80)', cls:'t-warn'},
+      {text:'[+] Acceso a DMZ via fragmentación IP.', cls:''},
+    ],
+    '1:vpn-hijack': [
+      {text:'OpenVPN 2.4.5 detectado. CVE-2018-7158...', cls:'t-warn'},
+      {text:'Enviando paquete TLS manipulado...', cls:'t-dim'},
+      {text:'Sesión VPN secuestrada. Redirigiendo.', cls:'t-err'},
+      {text:'[+] VPN comprometida. Ruta al interior.', cls:''},
+    ],
+    '2:dirb': [
+      {text:'gobuster dir -u http://10.1.1.50 -w common.txt', cls:'t-dim'},
+      {text:'/admin       (Status: 302)', cls:''},
+      {text:'/backup      (Status: 200) → backup_db.sql.gz', cls:'t-err'},
+      {text:'/.git/config (Status: 200) ← CRÍTICO', cls:'t-err'},
+      {text:'[+] .git expuesto. Descargando repositorio.', cls:''},
+    ],
+    '2:sqli': [
+      {text:"sqlmap -u 'http://10.1.1.50/search?q=test' --dbs", cls:'t-dim'},
+      {text:"[PAYLOAD] q=test' OR 1=1--", cls:'t-warn'},
+      {text:'databases: users_db, finance_db, audit_logs', cls:'t-err'},
+      {text:'[+] SQLi confirmado. Dump: 847 registros.', cls:''},
+    ],
+    '2:webshell': [
+      {text:'CVE-2021-41773: curl .%2e/.%2e/bin/sh', cls:'t-warn'},
+      {text:'uid=33(www-data) gid=33(www-data)', cls:''},
+      {text:'Subiendo weevely3 → /var/www/html/img/logo.php', cls:'t-warn'},
+      {text:'[+] Webshell activa. RCE como www-data.', cls:''},
+    ],
+    '2:lfi': [
+      {text:'LFI: /view?file=../../../../etc/passwd', cls:'t-dim'},
+      {text:'root:x:0:0:root:/root:/bin/bash', cls:'t-warn'},
+      {text:'mysql:x:115:121:MySQL:/var/lib/mysql', cls:'t-warn'},
+      {text:'[+] /etc/shadow legible. Hashes obtenidos.', cls:''},
+    ],
+    '3:lpe': [
+      {text:'Subiendo linpeas.sh...', cls:'t-dim'},
+      {text:'[!] SUID: /usr/bin/python3.9 -rwsr-xr-x', cls:'t-err'},
+      {text:'find . -exec /bin/sh \\; → root', cls:'t-warn'},
+      {text:'[+] PrivEsc exitoso. uid=0(root)', cls:''},
+    ],
+    '3:pivot': [
+      {text:'proxychains nmap -sT 10.0.0.0/24', cls:'t-dim'},
+      {text:'10.0.0.10  WS-RRHH   (SMB 445)', cls:'t-warn'},
+      {text:'10.0.0.20  App-Srv   (Tomcat 8080)', cls:'t-warn'},
+      {text:'10.0.0.30  WS-Admin  (RDP 3389)', cls:'t-warn'},
+      {text:'[+] Red interna mapeada. Pivoting activo.', cls:''},
+    ],
+    '3:creds': [
+      {text:'LaZagne all → /opt/tomcat/conf/context.xml', cls:'t-dim'},
+      {text:'db.user=sa | db.password=Corp$ql2019!', cls:'t-err'},
+      {text:'mimikatz sekurlsa::logonpasswords', cls:'t-warn'},
+      {text:'NTLM: Administrator:8846f7eaee8fb117ad06bdd830b7586c', cls:'t-err'},
+      {text:'[+] Creds SA y NTLM obtenidos.', cls:''},
+    ],
+    '3:smb': [
+      {text:'crackmapexec smb 10.0.0.0/24 -u Admin -H 8846f7...', cls:'t-dim'},
+      {text:'SMB 10.0.0.10 [+] Pwn3d! (RRHH)', cls:'t-err'},
+      {text:'SMB 10.0.0.20 [+] Pwn3d! (AppSrv - SYSTEM)', cls:'t-err'},
+      {text:'SMB 10.0.0.30 [+] Pwn3d! (Admin PC)', cls:'t-err'},
+      {text:'[+] Pass-the-Hash exitoso. 3 hosts comprometidos.', cls:''},
+    ],
+    '4:db-enum': [
+      {text:'nmap -p 1433,3306,5432 10.0.0.40', cls:'t-dim'},
+      {text:'1433/tcp open ms-sql-s SQL Server 2019 (RTM-GDR)', cls:'t-err'},
+      {text:'[!] Sin SP1. xp_cmdshell habilitado.', cls:'t-warn'},
+      {text:'[+] SQL Server 2019 en 10.0.0.40:1433', cls:''},
+    ],
+    '4:db-brute': [
+      {text:'hydra -t 4 -l sa -P sql_defaults.txt mssql://10.0.0.40', cls:'t-dim'},
+      {text:'[1433][mssql] login: sa  password: Corp$ql2019!', cls:'t-err'},
+      {text:'[+] Credenciales SA válidas.', cls:''},
+    ],
+    '4:xp-cmd': [
+      {text:"sp_configure 'xp_cmdshell', 1; RECONFIGURE;", cls:'t-warn'},
+      {text:"Configuration changed from 0 to 1.", cls:'t-err'},
+      {text:"EXEC xp_cmdshell 'whoami'; → nt authority\\system", cls:'t-err'},
+      {text:'[+] xp_cmdshell activo. OS commands como SYSTEM.', cls:''},
+    ],
+    '4:exfil': [
+      {text:'Enumerando tablas...', cls:'t-dim'},
+      {text:'finance_db.transacciones → 2.4M rows', cls:'t-err'},
+      {text:'users_db.clientes → 187K rows (PII)', cls:'t-err'},
+      {text:'Comprimiendo → DNS tunneling (iodine)...', cls:'t-warn'},
+      {text:'Exfiltración: 847MB vía DNS covert channel', cls:'t-err'},
+      {text:'[+] DATOS EXFILTRADOS. MISIÓN CUMPLIDA.', cls:'t-err'},
+    ],
+  };
+  return DB[`${phaseId}:${toolId}`] || [{text:'[+] Ejecutado con éxito.', cls:''}];
+}
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+updateProgress();
+updateStealth();
+updateScores();
+renderTools();
+selectNode('attacker');
+</script>
+</body>
+</html>
